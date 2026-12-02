@@ -2027,10 +2027,13 @@ function renderDir2(){
   const focus = document.getElementById("focus");
   if (!focus) return;
   focus.innerHTML = "";
-  const timed = open.filter(it => isFinite(tsOf(it))).sort((a, b) => tsOf(a) - tsOf(b));
+  // 焦点带跟着左栏筛选走：点了「待补截止」就该显示没截止的那条，
+  // 不能还杵着一条「今天到期」的最后期限（2026-12-02 实测：筛了 40 条，焦点带显示别的）。
+  const pool = d2Filter ? open.filter(it => d2FilterPass(it, d2Filter)) : open;
+  const timed = pool.filter(it => isFinite(tsOf(it))).sort((a, b) => tsOf(a) - tsOf(b));
   const now0 = Date.now();
   const upcoming = timed.filter(it => tsOf(it) >= now0);
-  const top = upcoming[0] || timed[0] || open[0];
+  const top = upcoming[0] || timed[0] || pool[0];
   if (!top){
     focus.appendChild(el("div", "d2empty", "没有待办了，全部清空。"));
     return;
@@ -2054,15 +2057,21 @@ function renderDir2(){
   const b2 = el("button", "btn", "看原文线索");
   b2.onclick = () => d2Locate(top);
   btns.appendChild(b1); btns.appendChild(b2);
+  if (!top["截止"]) {
+    // 焦点带也能直接补，不用滚到下面列表里找（用户 2026-12-02 要求没有截止的手动加）
+    const b3 = el("button", "btn", "＋ 补截止");
+    b3.onclick = () => dueEdit(top);
+    btns.appendChild(b3);
+  }
   fm.appendChild(btns);
   band.appendChild(fm);
 
   const rl = el("div", "ftl");
-  rl.appendChild(el("div", "ftlh", "未来 120 小时"));
+  rl.appendChild(el("div", "ftlh", d2Filter === "nodue" ? "这一组里还没截止的" : "未来 120 小时"));
   const nowMs = Date.now(), H120 = nowMs + 120 * 3600 * 1000;
-  const soon = open.filter(it => { const t = tsOf(it); return isFinite(t) && t >= nowMs && t <= H120; })
+  const soon = pool.filter(it => { const t = tsOf(it); return isFinite(t) && t >= nowMs && t <= H120; })
                    .sort((a, b) => tsOf(a) - tsOf(b));
-  const list = soon.length ? soon : timed.slice(0, 6);
+  const list = soon.length ? soon : (d2Filter ? pool.slice(0, 6) : timed.slice(0, 6));
   list.slice(0, 9).forEach(function(it){
     const row = el("div", "tlrow" + (d2Day(it) === 0 ? " hot" : ""));
     row.appendChild(el("span", "tlpt"));
