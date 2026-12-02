@@ -1886,6 +1886,7 @@ function d2FilterPass(it, df){
   if (df === "week")  return d !== null && d >= 0 && d <= 7;
   if (df === "over")  return d !== null && d < 0;
   if (df === "later") return d === null || d > 5;
+  if (df === "nodue") return !it["截止"];                // 还没填截止的（用户要挨个补）
   return true;                                          // all
 }
 function d2Day(it){
@@ -1934,6 +1935,8 @@ function renderDir2(){
   const week = open.filter(it => { const d = d2Day(it); return d !== null && d >= 0 && d <= 7; });
   const later= open.filter(it => { const d = d2Day(it); return d === null || d > 5; });
   const doneCnt = items.filter(it => isDone(it.id)).length;
+  // 「待补截止」：抽取没给出截止日期、也没手填的（用户 2026-12-02：默认所有消息必须有截止，没有的让我手动添加）
+  const noDue = open.filter(it => !it["截止"]);
   const groupSet = new Set(items.map(it => it["来源群"]).filter(Boolean));
 
   side.innerHTML = "";
@@ -1941,6 +1944,7 @@ function renderDir2(){
    ["全部待办", open.length, "还没打勾的全部", "all"],
    ["本周", week.length, "7 天内", "week"],
    ["旧通知", over.length, "早就过期还挂着", "over"],
+   ["待补截止", noDue.length, "没有截止日期，点进去挨个补", "nodue"],
    ["已完成", doneCnt, "已经打勾", "done"]].forEach(function(x){
     const on = d2Filter === x[3];   // 只有真点了才高亮，否则五个都不亮（别让人以为默认按「在手上」筛着）
     const a = el("div", "d2nav" + (on ? " on" : ""));
@@ -1960,7 +1964,7 @@ function renderDir2(){
 
   if (d2Filter){
     const fx = el("div", "d2fx");
-    fx.appendChild(el("span", "", "已筛选：" + ({"in5":"在手上（5 天内）","all":"全部待办","week":"本周（7 天内）","over":"旧通知（已过期）","later":"更晚","done":"已完成"}[d2Filter] || d2Filter)));
+    fx.appendChild(el("span", "", "已筛选：" + ({"in5":"在手上（5 天内）","all":"全部待办","week":"本周（7 天内）","over":"旧通知（已过期）","later":"更晚","nodue":"待补截止","done":"已完成"}[d2Filter] || d2Filter)));
     const clr = el("button", "d2fxclr", "取消");
     clr.type = "button";
     clr.onclick = function(){ d2Filter = ""; render(); };
